@@ -1,0 +1,183 @@
+class SearchInput extends HTMLElement {
+    constructor() {
+        super();
+        this._seq = 0;
+        this._value = '';
+        this._debouncedFetch = null;
+        this.renderItem = null;
+    }
+
+    connectedCallback() {
+        this._render();
+        this._bind();
+    }
+
+    get name() {
+        return this.getAttribute('name') || '';
+    }
+
+    set name(v) {
+        this.setAttribute('name', v == null ? '' : String(v));
+    }
+
+    get value() {
+        return this._value;
+    }
+
+    set value(v) {
+        this._value = (v == null ? '' : String(v));
+    }
+
+    get text() {
+        return this._input ? String(this._input.value || '') : '';
+    }
+
+    set text(v) {
+        if (this._input) {
+            this._input.value = v == null ? '' : String(v);
+        }
+    }
+
+    _render() {
+        const label = this.getAttribute('label') || '';
+        const placeholder = this.getAttribute('placeholder') || '';
+        const clearable = this.hasAttribute('clearable') ? 'clearable' : '';
+
+        this.innerHTML = `
+            <mdui-dropdown trigger="manual">
+                <mdui-text-field slot="trigger" label="${label}" placeholder="${placeholder}" ${clearable}></mdui-text-field>
+                <mdui-menu class="w-full" style="max-height: 240px; overflow-y: auto;"></mdui-menu>
+            </mdui-dropdown>
+        `;
+    }
+
+    _bind() {
+        this._dropdown = this.querySelector('mdui-dropdown');
+        this._input = this.querySelector('mdui-text-field');
+        this._result = this.querySelector('mdui-menu');
+
+        const delay = Math.max(0, Number(this.getAttribute('debounce') || 300));
+        this._debouncedFetch = $.debounce((keyword) => this._search(keyword), delay);
+
+        this._input.addEventListener('input', () => {
+            const keyword = String(this._input.value || '').trim();
+            if (keyword === '') {
+                this.value = '';
+            }
+            this._debouncedFetch(keyword);
+        });
+
+        this._result.addEventListener('click', (e) => {
+            const item = e.target.closest('mdui-menu-item');
+            if (!item) return;
+            const id = item.getAttribute('value') || '';
+            const text = item.textContent || '';
+            this.setValue(id, text);
+            this._closeDropdown();
+            this.dispatchEvent(new CustomEvent('selected', {
+                detail: { id: id, text: text },
+                bubbles: true,
+            }));
+        });
+    }
+
+    _search(keyword) {
+        const minLength = Math.max(1, Number(this.getAttribute('min-length') || 2));
+        if (!keyword || keyword.length < minLength) {
+            this.clearOptions();
+            return;
+        }
+
+        const uri = this.getAttribute('search-uri') || '';
+        if (!uri) {
+            return;
+        }
+
+        const method = (this.getAttribute('search-method') || 'get').toLowerCase();
+        const requestId = ++this._seq;
+        const onSuccess = (res) => {
+            if (requestId !== this._seq) return;
+            const rows = (res && Array.isArray(res.data)) ? res.data : [];
+            this.renderOptions(rows);
+        };
+
+        if (method === 'post') {
+            $.request.postForm(uri, { keyword: keyword }, onSuccess);
+        } else {
+            $.request.get(uri, { keyword: keyword }, onSuccess);
+        }
+    }
+
+    renderOptions(rows) {
+        if (typeof this.renderItem !== 'function' || !Array.isArray(rows) || rows.length === 0) {
+            this.clearOptions();
+            return;
+        }
+
+        this._result.innerHTML = '';
+        rows.forEach((row) => {
+            const item = this.renderItem(row, this);
+            if (!item || typeof item !== 'object') {
+                return;
+            }
+            const key = item.key == null ? '' : String(item.key);
+            const value = item.value == null ? '' : String(item.value);
+            const menuItem = document.createElement('mdui-menu-item');
+            menuItem.setAttribute('value', value);
+            menuItem.textContent = key;
+            this._result.appendChild(menuItem);
+        });
+
+        if (this._result.children.length > 0) {
+            this._openDropdown();
+        } else {
+            this._closeDropdown();
+        }
+    }
+
+    setValue(id, text) {
+        this.value = id;
+        this.text = text;
+    }
+
+    setSelected(row) {
+        if (!row || typeof row !== 'object' || typeof this.renderItem !== 'function') {
+            this.clear();
+            return;
+        }
+        const item = this.renderItem(row, this);
+        if (!item || typeof item !== 'object') {
+            this.clear();
+            return;
+        }
+        this.setValue(item.value == null ? '' : item.value, item.key == null ? '' : item.key);
+    }
+
+    clearOptions() {
+        if (this._result) {
+            this._result.innerHTML = '';
+        }
+        this._closeDropdown();
+    }
+
+    clear() {
+        this.setValue('', '');
+        this.clearOptions();
+    }
+
+    _openDropdown() {
+        if (this._dropdown) {
+            this._dropdown.open = true;
+            $(this._dropdown).prop('open', true);
+        }
+    }
+
+    _closeDropdown() {
+        if (this._dropdown) {
+            this._dropdown.open = false;
+            $(this._dropdown).prop('open', false);
+        }
+    }
+}
+
+customElements.define('mdui-search-input', SearchInput);
