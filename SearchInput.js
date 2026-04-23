@@ -38,6 +38,56 @@ class SearchInput extends HTMLElement {
         }
     }
 
+    /**
+     * 与 $.form.validate 兼容：原生表单控件有 validity，自定义元素需自行提供。
+     */
+    get validity() {
+        const valueMissing = this.hasAttribute('required') && !String(this.value || '').trim();
+        return {
+            valid: !valueMissing,
+            valueMissing,
+            typeMismatch: false,
+            patternMismatch: false,
+            tooLong: false,
+            tooShort: false,
+            rangeUnderflow: false,
+            rangeOverflow: false,
+            stepMismatch: false,
+            badInput: false,
+            customError: false,
+        };
+    }
+
+    get validationMessage() {
+        if (!this.validity.valueMissing) {
+            return '';
+        }
+        return this.getAttribute('validation-message') || '请选择一项';
+    }
+
+    checkValidity() {
+        return this.validity.valid;
+    }
+
+    validate() {
+        const inner = this._input;
+        if (!inner || typeof inner.setCustomValidity !== 'function') {
+            return;
+        }
+        if (typeof inner.validate === 'function') {
+            inner.validate();
+        }
+        inner.setCustomValidity(this.validity.valid ? '' : this.validationMessage);
+    }
+
+    reportValidity() {
+        const inner = this._input;
+        if (inner && typeof inner.reportValidity === 'function') {
+            return inner.reportValidity();
+        }
+        return this.checkValidity();
+    }
+
     _render() {
         const label = this.getAttribute('label') || '';
         const placeholder = this.getAttribute('placeholder') || '';
