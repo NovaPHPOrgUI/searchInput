@@ -88,6 +88,14 @@ class SearchInput extends HTMLElement {
         return this.checkValidity();
     }
 
+    _minLength() {
+        const raw = Number(this.getAttribute('min-length'));
+        if (Number.isFinite(raw) && raw >= 0) {
+            return raw;
+        }
+        return 2;
+    }
+
     _render() {
         const label = this.getAttribute('label') || '';
         const placeholder = this.getAttribute('placeholder') || '';
@@ -117,6 +125,13 @@ class SearchInput extends HTMLElement {
             this._debouncedFetch(keyword);
         });
 
+        // 聚焦时按当前关键字搜一次；min-length=0 时空关键字列出全部
+        // 用 focusin：shadow 内真实 input 的 focus 不会冒泡到 host
+        this._input.addEventListener('focusin', () => {
+            const keyword = String(this._input.value || '').trim();
+            this._search(keyword);
+        });
+
         this._result.addEventListener('click', (e) => {
             const item = e.target.closest('mdui-menu-item');
             if (!item) return;
@@ -132,8 +147,9 @@ class SearchInput extends HTMLElement {
     }
 
     _search(keyword) {
-        const minLength = Math.max(1, Number(this.getAttribute('min-length') || 2));
-        if (!keyword || keyword.length < minLength) {
+        keyword = keyword == null ? '' : String(keyword);
+        const minLength = this._minLength();
+        if (keyword.length < minLength) {
             this.clearOptions();
             return;
         }
