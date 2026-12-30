@@ -99,19 +99,35 @@ class SearchInput extends HTMLElement {
     _render() {
         const label = this.getAttribute('label') || '';
         const placeholder = this.getAttribute('placeholder') || '';
-        const clearable = this.hasAttribute('clearable') ? 'clearable' : '';
+        const clearable = this.hasAttribute('clearable');
+        const capsule = this.getAttribute('variant') === 'search-box';
+        const trigger = capsule
+            ? `<div slot="trigger" class="search-box" role="search">
+                <mdui-icon name="search" aria-hidden="true"></mdui-icon>
+                <input role="searchbox">
+            </div>`
+            : '<mdui-text-field slot="trigger"></mdui-text-field>';
 
         this.innerHTML = `
-            <mdui-dropdown trigger="manual">
-                <mdui-text-field slot="trigger" label="${label}" placeholder="${placeholder}" ${clearable}></mdui-text-field>
+            <mdui-dropdown trigger="manual"${capsule ? ' class="w-full" placement="bottom-start"' : ''}>
+                ${trigger}
                 <mdui-menu class="w-full" style="max-height: 240px; overflow-y: auto;"></mdui-menu>
             </mdui-dropdown>
         `;
+        this._input = this.querySelector(capsule ? 'input' : 'mdui-text-field');
+        if (capsule) {
+            this._input.type = clearable ? 'search' : 'text';
+            this._input.placeholder = placeholder || label;
+            this._input.setAttribute('aria-label', label || placeholder || '搜索');
+        } else {
+            this._input.setAttribute('label', label);
+            this._input.setAttribute('placeholder', placeholder);
+            this._input.toggleAttribute('clearable', clearable);
+        }
     }
 
     _bind() {
         this._dropdown = this.querySelector('mdui-dropdown');
-        this._input = this.querySelector('mdui-text-field');
         this._result = this.querySelector('mdui-menu');
 
         const delay = Math.max(0, Number(this.getAttribute('debounce') || 300));
