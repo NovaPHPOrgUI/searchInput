@@ -50,6 +50,8 @@ mdui-search-input .search-input-box textarea {
     flex: 1;
     min-width: 0;
     height: 100%;
+    box-sizing: border-box;
+    padding: 0;
     border: 0;
     outline: 0;
     font: inherit;
@@ -268,7 +270,7 @@ class SearchInput extends HTMLElement {
     }
 
     static get observedAttributes() {
-        return ['disabled', 'readonly', 'required', 'placeholder', 'label', 'type', 'maxlength', 'minlength', 'min', 'max', 'step', 'pattern'];
+        return ['disabled', 'readonly', 'required', 'placeholder', 'label', 'hide-label', 'type', 'maxlength', 'minlength', 'min', 'max', 'step', 'pattern'];
     }
 
     attributeChangedCallback(name, prev, next) {
@@ -282,7 +284,7 @@ class SearchInput extends HTMLElement {
             this._input.disabled = this.hasAttribute('disabled');
         } else if (name === 'readonly') {
             this._input.readOnly = this.hasAttribute('readonly');
-        } else if (name === 'placeholder' || name === 'label') {
+        } else if (name === 'placeholder' || name === 'label' || name === 'hide-label') {
             const label = this.getAttribute('label') || '';
             const placeholder = this.getAttribute('placeholder') || '';
             this._input.placeholder = this._placeholderText();
@@ -383,8 +385,9 @@ class SearchInput extends HTMLElement {
             return;
         }
         const label = this.getAttribute('label') || '';
-        labelEl.textContent = label;
-        labelEl.hidden = !label;
+        const show = label !== '' && !this.hasAttribute('hide-label');
+        labelEl.textContent = show ? label : '';
+        labelEl.hidden = !show;
     }
 
     _multiple() {
