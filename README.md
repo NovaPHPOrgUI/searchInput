@@ -12,6 +12,8 @@
 <mdui-search-input name="name" label="应用名称" icon="apps" maxlength="64" required></mdui-search-input>
 ```
 
+`label` 显示在输入框上方。输入内容后标题还在，不会缩成占位文字。
+
 工具栏搜索：
 
 ```html
@@ -69,8 +71,8 @@ php nova.phar ui add searchInput
 | 属性 | 说明 |
 | --- | --- |
 | `name` | 字段名，`$.form` 取值和赋值时用 |
-| `label` | 无障碍名称。没写 `placeholder` 时也当提示文字 |
-| `placeholder` | 提示文字 |
+| `label` | 字段标题，写在胶囊上方，填了内容也还在。同时作为无障碍名称。工具栏胶囊不显示这个标题；没写 `placeholder` 时，胶囊用 `label` 当提示文字 |
+| `placeholder` | 提示文字。表单字段不会再用 `label` 顶替它 |
 | `helper` | 底部说明 |
 | `clearable` | 有内容时在右侧显示清除叉号。多选不使用这一项 |
 | `variant` | 不写是表单输入框；`search-box` 是工具栏胶囊。两者都是无描边胶囊 |

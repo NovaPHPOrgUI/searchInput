@@ -94,6 +94,12 @@ mdui-search-input .search-input-action[hidden] {
     display: none;
 }
 
+/* 空值时提示文字可见。清除按钮跟这个状态走，避免值被改掉却没同步到按钮 */
+mdui-search-input .search-input-box:has(input:placeholder-shown) .search-input-clear,
+mdui-search-input .search-input-box:has(textarea:placeholder-shown) .search-input-clear {
+    display: none;
+}
+
 mdui-search-input .search-input-affix {
     flex: none;
     color: rgb(var(--mdui-color-on-surface-variant));
@@ -133,6 +139,10 @@ mdui-search-input .search-input-helper {
     margin: 0 0.75rem;
     font-size: 0.75rem;
     color: rgb(var(--mdui-color-on-surface-variant));
+}
+
+mdui-search-input .search-input-label {
+    cursor: pointer;
 }
 
 mdui-search-input .search-input-label { margin-bottom: 0.25rem; }
@@ -275,7 +285,9 @@ class SearchInput extends HTMLElement {
         } else if (name === 'placeholder' || name === 'label') {
             const label = this.getAttribute('label') || '';
             const placeholder = this.getAttribute('placeholder') || '';
-            this._input.placeholder = placeholder || (this._multiple() ? '' : label);
+            this._input.placeholder = this._placeholderText();
+            this._input.setAttribute('aria-label', label || placeholder || (this._multiple() ? '标签' : '搜索'));
+            this._syncTitle();
         } else if (name === 'required') {
             this._input.required = this.hasAttribute('required') && this._plain();
         } else if (name === 'type' && this._input.tagName === 'INPUT') {
@@ -351,6 +363,28 @@ class SearchInput extends HTMLElement {
 
     _capsule() {
         return this.getAttribute('variant') === 'search-box';
+    }
+
+    _placeholderText() {
+        const placeholder = this.getAttribute('placeholder') || '';
+        if (placeholder) {
+            return placeholder;
+        }
+        // 工具栏胶囊没有外置标题，没写 placeholder 时才用 label 当提示
+        if (this._capsule()) {
+            return this.getAttribute('label') || '';
+        }
+        return '';
+    }
+
+    _syncTitle() {
+        const labelEl = this.querySelector('.search-input-label');
+        if (!labelEl) {
+            return;
+        }
+        const label = this.getAttribute('label') || '';
+        labelEl.textContent = label;
+        labelEl.hidden = !label;
     }
 
     _multiple() {
@@ -528,6 +562,7 @@ class SearchInput extends HTMLElement {
         const capsule = this._capsule();
         const multiple = this._multiple();
         let trigger = `<div slot="trigger">
+                <span class="search-input-label"></span>
                 <div class="search-input-box">
                     <input>
                 </div>
@@ -625,7 +660,7 @@ class SearchInput extends HTMLElement {
         if (this._input.tagName === 'INPUT') {
             this._input.type = this.getAttribute('type') || 'text';
         }
-        this._input.placeholder = placeholder || (multiple ? '' : label);
+        this._input.placeholder = this._placeholderText();
         this._input.setAttribute('aria-label', label || placeholder || (multiple ? '标签' : '搜索'));
         this._input.disabled = this.hasAttribute('disabled');
         this._input.readOnly = this.hasAttribute('readonly');
@@ -641,18 +676,14 @@ class SearchInput extends HTMLElement {
         if (capsule || this._plain()) {
             this._input.value = this._value;
         }
+        if (!capsule) {
+            const helperEl = this.querySelector('.search-input-helper');
+            this._syncTitle();
+            helperEl.textContent = helper;
+            helperEl.hidden = !helper;
+        }
         if (multiple) {
-            const labelEl = this.querySelector('.search-input-label');
-            const helperEl = this.querySelector('.search-input-helper');
-            labelEl.textContent = label;
-            labelEl.hidden = !label;
-            helperEl.textContent = helper;
-            helperEl.hidden = !helper;
             this._paintTags();
-        } else if (!capsule) {
-            const helperEl = this.querySelector('.search-input-helper');
-            helperEl.textContent = helper;
-            helperEl.hidden = !helper;
         }
         this._syncClear();
     }
@@ -692,6 +723,10 @@ class SearchInput extends HTMLElement {
     _bind() {
         this._dropdown = this.querySelector('mdui-dropdown');
         this._result = this.querySelector('mdui-menu');
+        const title = this.querySelector('.search-input-label');
+        if (title) {
+            title.addEventListener('click', () => this.focus());
+        }
 
         const delay = Math.max(0, Number(this.getAttribute('debounce') || 300));
         this._debouncedFetch = $.debounce((keyword) => this._search(keyword), delay);
@@ -724,6 +759,7 @@ class SearchInput extends HTMLElement {
         // 聚焦时按当前关键字搜一次；本地选项默认 min-length=0，空关键字列出全部
         // 用 focusin：shadow 内真实 input 的 focus 不会冒泡到 host
         this._input.addEventListener('focusin', () => {
+            this._syncClear();
             this._search(String(this._input.value || '').trim());
         });
 
