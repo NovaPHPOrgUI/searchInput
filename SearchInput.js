@@ -76,7 +76,9 @@ mdui-search-input .search-input-box.is-area {
 
 mdui-search-input .search-input-action,
 mdui-search-input .search-input-box > button[slot="end-icon"],
-mdui-search-input .search-input-tags > button[slot="end-icon"] {
+mdui-search-input .search-input-tags > button[slot="end-icon"],
+mdui-search-input .search-input-box > mdui-button-icon[slot="end-icon"],
+mdui-search-input .search-input-tags > mdui-button-icon[slot="end-icon"] {
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -94,6 +96,13 @@ mdui-search-input .search-input-tags > button[slot="end-icon"] {
 
 mdui-search-input .search-input-action[hidden] {
     display: none;
+}
+
+mdui-search-input .search-input-box > mdui-button-icon[slot="end-icon"],
+mdui-search-input .search-input-tags > mdui-button-icon[slot="end-icon"] {
+    width: 2rem;
+    height: 2rem;
+    color: rgb(var(--mdui-color-on-surface-variant));
 }
 
 /* 空值时提示文字可见。清除按钮跟这个状态走，避免值被改掉却没同步到按钮 */
@@ -587,7 +596,7 @@ class SearchInput extends HTMLElement {
         }
 
         this.innerHTML = `
-            <mdui-dropdown trigger="manual" placement="bottom-start" class="w-full"${multiple ? ' stay-open-on-click' : ''}>
+            <mdui-dropdown trigger="manual" class="w-full"${multiple ? ' stay-open-on-click' : ''}>
                 ${trigger}
                 <div class="search-input-panel">
                     <mdui-menu class="w-full" style="max-height: 240px; overflow-y: auto;"></mdui-menu>
@@ -626,7 +635,7 @@ class SearchInput extends HTMLElement {
             affix.textContent = suffix;
             box.appendChild(affix);
         }
-        if (right) {
+        if (right && !rightSlot) {
             box.appendChild(right);
         }
         if (!multiple && this.getAttribute('type') === 'password' && this.hasAttribute('toggle-password')) {
@@ -659,6 +668,10 @@ class SearchInput extends HTMLElement {
                 this._input.focus();
             });
             box.appendChild(clear);
+        }
+        // 页面自己的按钮放在清除、明文切换后面，贴在胶囊最右侧
+        if (rightSlot) {
+            box.appendChild(rightSlot);
         }
         if (this._input.tagName === 'INPUT') {
             this._input.type = this.getAttribute('type') || 'text';
@@ -763,7 +776,13 @@ class SearchInput extends HTMLElement {
         // 用 focusin：shadow 内真实 input 的 focus 不会冒泡到 host
         this._input.addEventListener('focusin', () => {
             this._syncClear();
-            this._search(String(this._input.value || '').trim());
+            const keyword = String(this._input.value || '').trim();
+            // 框里已经是当前选项时，再按这段文字过滤会只剩这一项。打开时列出候选。
+            if (this._showingChoice(keyword)) {
+                this._search('', true);
+                return;
+            }
+            this._search(keyword);
         });
 
         this._input.addEventListener('keydown', (e) => this._onKey(e));
@@ -897,9 +916,17 @@ class SearchInput extends HTMLElement {
         this.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    _search(keyword) {
+    _showingChoice(keyword) {
+        if (this._plain() || this._multiple() || keyword === '') {
+            return false;
+        }
+        const value = String(this._value || '');
+        return value !== '' && (keyword === value || keyword === this._labelOf(value));
+    }
+
+    _search(keyword, openAll) {
         keyword = keyword == null ? '' : String(keyword);
-        if (keyword.length < this._minLength()) {
+        if (!openAll && keyword.length < this._minLength()) {
             this.clearOptions();
             return;
         }

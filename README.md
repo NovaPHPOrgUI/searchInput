@@ -40,7 +40,7 @@ window.pageOnLoad = function () {
 };
 ```
 
-本地选项写成 `button`，不用接口。没有 `search-uri` 时，空关键字也会列出全部：
+本地选项写成 `button`，不用接口。没有 `search-uri` 时，空关键字也会列出全部。框里已经是当前选项时，聚焦也会列出全部，不会按当前文字滤成一项：
 
 ```html
 <mdui-search-input name="kind" label="分类" creatable>
@@ -78,7 +78,7 @@ php nova.phar ui add searchInput
 | `clearable` | 有内容时在右侧显示清除叉号。多选不使用这一项 |
 | `variant` | 不写是表单输入框；`search-box` 是工具栏胶囊。两者都是无描边胶囊 |
 | `icon` | 左侧 Material 图标。胶囊不写时仍是 `search`。也可以放 `slot="icon"` 自定义左侧 |
-| `end-icon` | 右侧 Material 图标。也可以放 `slot="end-icon"` 自定义右侧 |
+| `end-icon` | 右侧 Material 图标。也可以放 `slot="end-icon"` 自定义右侧，包括可点击的按钮 |
 | `type` | 输入类型。`password` 会遮住内容。`number`、`hidden`、`date` 等也可 |
 | `prefix` / `suffix` | 前后缀文字 |
 | `maxlength` / `minlength` | 字数限制，转给内部输入框 |
